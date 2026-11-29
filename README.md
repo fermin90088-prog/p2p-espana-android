@@ -1,2 +1,2 @@
-# p2p-espana-android
-P2P España - app Android genérica para revendedores
+# P2P España
+App Android de P2P con el nombre genérico para revendedores.
