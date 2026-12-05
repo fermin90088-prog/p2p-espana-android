@@ -557,14 +557,22 @@ class MainActivity : AppCompatActivity() {
         // Aparatos con poca memoria (Fire Stick Lite o HD, TV box básicos): colchón más pequeño para no quedarse sin memoria
         val am = getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
         val lowRam = am.isLowRamDevice || am.memoryClass <= 128
+        // Cambio 3: tope de memoria del colchón (flojos 24 MB; el resto, con menos de 256 MB por app, 64 MB). Con tope manda el tamaño.
+        val conTope = lowRam || am.memoryClass <= 256
+        val topeMemoria = if (lowRam) 24 * 1024 * 1024 else if (am.memoryClass <= 256) 64 * 1024 * 1024 else androidx.media3.common.C.LENGTH_UNSET
         val lc = DefaultLoadControl.Builder()
-            .setBufferDurationsMs(if (lowRam) 10000 else 15000, if (lowRam) 25000 else 40000, 1000, 2500)
-            .setTargetBufferBytes(if (lowRam) 24 * 1024 * 1024 else androidx.media3.common.C.LENGTH_UNSET)
-            .setPrioritizeTimeOverSizeThresholds(!lowRam)
+            .setBufferDurationsMs(if (lowRam) 10000 else 15000, if (lowRam) 25000 else 40000, if (lowRam) 1000 else 2000, if (lowRam) 2500 else 4000)
+            .setTargetBufferBytes(topeMemoria)
+            .setPrioritizeTimeOverSizeThresholds(!conTope)
             .build()
         // Si el decodificador principal falla o no arranca, prueba con otro del aparato antes de rendirse
         val renderers = androidx.media3.exoplayer.DefaultRenderersFactory(this).setEnableDecoderFallback(true)
         val p = ExoPlayer.Builder(this, renderers).setMediaSourceFactory(sourceFactory).setLoadControl(lc).build()
+        // Cambio 2: en aparatos flojos (poca memoria, o Fire TV Stick básicos AFTSS y AFTSSS) no se piden versiones por encima de 1080p.
+        val weakModel = android.os.Build.MODEL in setOf("AFTSS", "AFTSSS")
+        if (lowRam || weakModel) {
+            p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().setMaxVideoSize(1920, 1080).build()
+        }
         var liveFixes = 0
         p.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
@@ -702,7 +710,9 @@ class MainActivity : AppCompatActivity() {
         // Lista nueva: primero por el nodo (1 conexión por canal); si falla 3 veces, directo al proveedor
         val hasDirect = !vod && ch.direct.isNotEmpty()
         val viaNode = hasDirect && attempt < 3
-        val asHls = if (viaNode) true else if (hasDirect) attempt % 2 == 0 else (!vod && attempt % 2 == 1)
+        // Cambio 1: una señal .ts (directa del panel o por el nodo en modo directo) es siempre TS: no se reintenta como lista HLS
+        val tsRaw = !viaNode && (if (hasDirect) ch.direct else ch.url).substringBefore('?').endsWith(".ts")
+        val asHls = if (tsRaw) false else if (viaNode) true else if (hasDirect) attempt % 2 == 0 else (!vod && attempt % 2 == 1)
         if (viaNode) {
             P2p.loadConfig()
             P2p.join(applicationContext, ch.id)
