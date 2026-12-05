@@ -19,7 +19,7 @@ import java.net.URL
 
 /** Avisa de que hay una versión nueva de la APK, la descarga y abre el instalador */
 object Updater {
-    private const val BASE = "https://github.com/fermin90088-prog/p2p-espana-android/releases/download/latest/"
+    private const val BASE = "https://github.com/fermin90088-prog/p2p-espana-android/releases/download/nueva/"
     private const val EVERY_MS = 6L * 60 * 60 * 1000
     private const val PREFS = "p2ptv"
     private const val DIRECT = "github.com/fermin90088-prog/p2p-espana-android/releases/download/latest/app-debug.apk"
